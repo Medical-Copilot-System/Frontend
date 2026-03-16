@@ -2,6 +2,7 @@
 import streamlit as st
 from components.sidebar import sidebar
 from components.charts import patient_line_chart, appointment_donut_chart
+from modules.module33_disease_progression import render_module33
 
 # All categories and their modules
 CATEGORIES = {
@@ -360,47 +361,51 @@ def show_category_view():
 def show_module_detail():
     code, name, desc, tables, records = st.session_state.selected_module
     cat_key = st.session_state.selected_category
-    
+
     # Breadcrumb
     st.markdown(f"Category {cat_key.split('-')[0].strip()} > {name}")
     st.markdown(f"# {name}")
     st.markdown(f"*{desc}*")
-    
+
     # Tabs
     tab = st.radio("", ["🏠 Home", "🔗 ER Diagram", "📋 Tables", "🔍 SQL Query", "⚡ Triggers", "📊 Output"], horizontal=True)
     st.divider()
-    
-    if tab == "🏠 Home":
-        st.info(f"**{name}** - {desc}")
-        
-        col1, col2 = st.columns(2)
-        with col1:
-            st.markdown("### Input Entities")
-            st.success("1️⃣ Patient Form")
-            st.success("2️⃣ Insurance Details")
-            st.success("3️⃣ Emergency Contact")
-        
-        with col2:
-            st.markdown("### Output Entities")
-            st.success("1️⃣ Patient Record")
-            st.success("2️⃣ Admission Summary")
-            st.success("3️⃣ Patient ID")
-    
-    elif tab == "🔗 ER Diagram":
-        st.markdown("### Entity Relationship Diagram")
-        st.image("https://via.placeholder.com/900x500?text=ER+Diagram+for+" + code)
-    
-    elif tab == "📋 Tables":
-        st.markdown("### Database Tables")
-        st.table({
-            "Table Name": ["patients", "insurance", "emergency_contacts", "admissions", "visit_history"],
-            "Records": [12500, 8900, 6400, 15200, 22100],
-            "Status": ["✅ Active", "✅ Active", "✅ Active", "✅ Active", "✅ Active"]
-        })
-    
-    elif tab == "🔍 SQL Query":
-        st.markdown("### Sample SQL Queries")
-        st.code(f"""
+
+    # Custom flow for Module 33 (F3 - Disease Progression Case Repository)
+    if code == "F3":
+        render_module33(tab)
+    else:
+        if tab == "🏠 Home":
+            st.info(f"**{name}** - {desc}")
+
+            col1, col2 = st.columns(2)
+            with col1:
+                st.markdown("### Input Entities")
+                st.success("1️⃣ Patient Form")
+                st.success("2️⃣ Insurance Details")
+                st.success("3️⃣ Emergency Contact")
+
+            with col2:
+                st.markdown("### Output Entities")
+                st.success("1️⃣ Patient Record")
+                st.success("2️⃣ Admission Summary")
+                st.success("3️⃣ Patient ID")
+
+        elif tab == "🔗 ER Diagram":
+            st.markdown("### Entity Relationship Diagram")
+            st.image("https://via.placeholder.com/900x500?text=ER+Diagram+for+" + code)
+
+        elif tab == "📋 Tables":
+            st.markdown("### Database Tables")
+            st.table({
+                "Table Name": ["patients", "insurance", "emergency_contacts", "admissions", "visit_history"],
+                "Records": [12500, 8900, 6400, 15200, 22100],
+                "Status": ["✅ Active", "✅ Active", "✅ Active", "✅ Active", "✅ Active"]
+            })
+
+        elif tab == "🔍 SQL Query":
+            st.markdown("### Sample SQL Queries")
+            st.code(f"""
 -- Query for {name}
 SELECT p.patient_id, p.name, p.age, i.insurance_type
 FROM patients p
@@ -409,13 +414,13 @@ WHERE p.status = 'active'
 ORDER BY p.admission_date DESC
 LIMIT 100;
 """, language="sql")
-        
-        if st.button("▶️ Execute Query"):
-            st.success("Query executed successfully! 1,234 rows returned.")
-    
-    elif tab == "⚡ Triggers":
-        st.markdown("### Database Triggers")
-        st.code(f"""
+
+            if st.button("▶️ Execute Query"):
+                st.success("Query executed successfully! 1,234 rows returned.")
+
+        elif tab == "⚡ Triggers":
+            st.markdown("### Database Triggers")
+            st.code(f"""
 -- Trigger for {name}
 CREATE TRIGGER after_patient_insert
 AFTER INSERT ON patients
@@ -423,28 +428,28 @@ FOR EACH ROW
 BEGIN
   INSERT INTO audit_logs (entity_type, entity_id, action, timestamp)
   VALUES ('patient', NEW.patient_id, 'INSERT', NOW());
-  
+
   -- Send notification
   INSERT INTO notifications (user_id, message)
   VALUES (NEW.assigned_doctor, CONCAT('New patient registered: ', NEW.name));
 END;
 """, language="sql")
-    
-    elif tab == "📊 Output":
-        st.markdown("### Module Output")
-        st.success("✅ Patient Registered Successfully")
-        st.info("📋 Patient ID: PT-2024-001234")
-        st.info("📅 Registration Date: January 08, 2026")
-        
-        st.markdown("#### Generated Records")
-        st.json({
-            "patient_id": "PT-2024-001234",
-            "name": "John Doe",
-            "age": 45,
-            "admission_date": "2026-01-08",
-            "status": "active"
-        })
-    
+
+        elif tab == "📊 Output":
+            st.markdown("### Module Output")
+            st.success("✅ Patient Registered Successfully")
+            st.info("📋 Patient ID: PT-2024-001234")
+            st.info("📅 Registration Date: January 08, 2026")
+
+            st.markdown("#### Generated Records")
+            st.json({
+                "patient_id": "PT-2024-001234",
+                "name": "John Doe",
+                "age": 45,
+                "admission_date": "2026-01-08",
+                "status": "active"
+            })
+
     st.divider()
     if st.button("⬅ Back to Modules"):
         st.session_state.view = "category"
