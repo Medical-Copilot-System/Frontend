@@ -1,3 +1,7 @@
 streamlit
 streamlit-option-menu
 matplotlib
+supabase
+python-dotenv
+pymongo
+psycopg2-binary
