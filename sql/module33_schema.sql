@@ -9,6 +9,7 @@
 CREATE TABLE IF NOT EXISTS stages (
     stage_id           SERIAL PRIMARY KEY,
     stage_code         VARCHAR(20)  NOT NULL, -- e.g. 'I', 'II', 'III', 'IV', 'A', 'B'
+    stage_order        INTEGER      NOT NULL CHECK (stage_order > 0), -- numeric ordering within a staging system
     stage_name         VARCHAR(100) NOT NULL,
     severity_level     VARCHAR(50)  NOT NULL, -- e.g. 'Mild', 'Moderate', 'Severe'
     staging_system     VARCHAR(50)  NOT NULL, -- e.g. 'TNM', 'NYHA', 'Child-Pugh'
@@ -78,6 +79,7 @@ CREATE TABLE IF NOT EXISTS progression_metrics (
     progression_id      INTEGER   NOT NULL REFERENCES disease_progression(progression_id) ON DELETE CASCADE,
     progression_rate    NUMERIC(10,2),  -- stages per year (or similar arbitrary unit)
     total_duration_days INTEGER,
-    last_calculated_at  TIMESTAMP NOT NULL DEFAULT NOW()
+    last_calculated_at  TIMESTAMP NOT NULL DEFAULT NOW(),
+    UNIQUE (progression_id)
 );
 

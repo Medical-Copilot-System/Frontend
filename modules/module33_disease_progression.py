@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from pymongo.errors import PyMongoError
 
 from db.mongo_client import get_mongo_collection
+from db.postgres_client import pg_execute, pg_query
 
 
 def load_db_config():
@@ -21,6 +22,40 @@ def load_db_config():
         "password": os.getenv("DB_PASSWORD", ""),
         "database": os.getenv("DB_NAME", "module33_db"),
     }
+
+
+def _render_db_status():
+    cfg = load_db_config()
+    st.caption(
+        f"PostgreSQL: `{cfg['user']}@{cfg['host']}:{cfg['port']}/{cfg['database']}` "
+        f"(set in `.env` via `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`)."
+    )
+    try:
+        _ = pg_query("SELECT 1 AS ok;")
+        st.success("PostgreSQL connected.")
+        return True
+    except Exception as e:
+        st.error("PostgreSQL connection failed.")
+        st.code(str(e))
+        return False
+
+
+def _read_sql_file(filename: str) -> str:
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    project_root = os.path.dirname(base_dir)
+    sql_dir = os.path.join(project_root, "sql")
+    path = os.path.join(sql_dir, filename)
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def _run_sql_script(script: str):
+    """
+    Run a SQL script that may contain multiple statements, including PL/pgSQL
+    function bodies (which contain semicolons). PostgreSQL can parse a full
+    script in a single execute call.
+    """
+    pg_execute(script)
 
 
 def render_home_tab():
@@ -81,23 +116,37 @@ def render_tables_tab():
 def render_sql_tab():
     st.markdown("### Key SQL – Schema & Analytics")
 
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-    project_root = os.path.dirname(base_dir)
-    sql_dir = os.path.join(project_root, "sql")
-
     for filename, title in [
         ("module33_schema.sql", "Schema (DDL)"),
         ("module33_sample_data.sql", "Sample Data (DML)"),
         ("module33_queries.sql", "Analytical Queries"),
         ("module33_triggers_procedures.sql", "Triggers, Procedures & Views"),
     ]:
-        path = os.path.join(sql_dir, filename)
         st.markdown(f"#### {title}")
-        if os.path.exists(path):
-            with open(path, "r", encoding="utf-8") as f:
-                st.code(f.read(), language="sql")
-        else:
+        try:
+            st.code(_read_sql_file(filename), language="sql")
+        except FileNotFoundError:
             st.warning(f"File not found: {filename}")
+
+    st.divider()
+    st.markdown("### One-click DB setup (PostgreSQL)")
+    ok = _render_db_status()
+    if not ok:
+        return
+
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        if st.button("Run schema (DDL)", use_container_width=True):
+            _run_sql_script(_read_sql_file("module33_schema.sql"))
+            st.success("Schema executed.")
+    with c2:
+        if st.button("Run triggers/views/functions", use_container_width=True):
+            _run_sql_script(_read_sql_file("module33_triggers_procedures.sql"))
+            st.success("Triggers/procedures/views executed.")
+    with c3:
+        if st.button("Load sample data (100+)", use_container_width=True):
+            _run_sql_script(_read_sql_file("module33_sample_data.sql"))
+            st.success("Sample data loaded.")
 
 
 def render_triggers_tab():
@@ -111,28 +160,150 @@ def render_triggers_tab():
         "returns current, expected, and next likely stage for a progression."
     )
     st.info(
-        "To experiment, run the SQL scripts in `sql/` on your PostgreSQL database, "
-        "insert sample data, and query the view/function using your preferred SQL client."
+        "Triggers keep metrics and current stage updated automatically; "
+        "the summary view and prediction function can be queried from this app in the Output tab."
     )
 
 
 def render_output_tab():
-    st.markdown("### Example Output – Progression Summary (Mock Data)")
+    st.markdown("### Output – Live from PostgreSQL")
+    ok = _render_db_status()
+    if not ok:
+        return
 
-    st.json(
-        {
-            "progression_id": 1,
-            "patient_id": 1001,
-            "disease_id": 101,
-            "current_stage": "Localized progression",
-            "risk_level": "Medium",
-            "expected_duration_days": 365,
-            "actual_duration_days": 420,
-            "duration_delta_days": 55,
-            "progression_rate": 1.50,
-            "complication_count": 1,
-        }
-    )
+    st.markdown("#### Summary view (`vw_disease_progression_summary`)")
+    try:
+        rows = pg_query(
+            """
+            SELECT *
+            FROM vw_disease_progression_summary
+            ORDER BY progression_id
+            LIMIT 50;
+            """
+        )
+        st.dataframe(rows, use_container_width=True)
+    except Exception as e:
+        st.warning("Summary view not available yet. Run schema + triggers/views + sample data from the SQL tab.")
+        st.code(str(e))
+        return
+
+    st.divider()
+    st.markdown("#### Predict next stage (`fn_predict_next_stage`) and add new events")
+
+    c1, c2 = st.columns([1, 2])
+    with c1:
+        progression_id = st.number_input("progression_id", min_value=1, value=1, step=1)
+        if st.button("Predict next stage", use_container_width=True):
+            try:
+                pred = pg_query("SELECT * FROM fn_predict_next_stage(%s);", (int(progression_id),))
+                st.json(pred[0] if pred else {"message": "No record found."})
+            except Exception as e:
+                st.error("Prediction query failed.")
+                st.code(str(e))
+
+        st.markdown("##### Add stage transition")
+        stage_id = st.number_input("stage_id", min_value=1, value=1, step=1)
+        start_date = st.date_input("transition start_date", value=dt.date.today())
+        has_end_date = st.checkbox("has end_date", value=False)
+        end_date = None
+        if has_end_date:
+            end_date = st.date_input("transition end_date", value=dt.date.today())
+        milestone_flag = st.checkbox("milestone_flag", value=True)
+        notes = st.text_input("notes", value="Added from Streamlit")
+        if st.button("Insert transition", use_container_width=True):
+            try:
+                pg_execute(
+                    """
+                    INSERT INTO progression_states (progression_id, stage_id, start_date, end_date, milestone_flag, notes)
+                    VALUES (%s, %s, %s, %s, %s, %s);
+                    """,
+                    (
+                        int(progression_id),
+                        int(stage_id),
+                        start_date,
+                        end_date,
+                        bool(milestone_flag),
+                        notes,
+                    ),
+                )
+                st.success("Transition inserted. Triggers updated metrics/current stage.")
+            except Exception as e:
+                st.error("Insert failed (overlap checks + constraints may block invalid data).")
+                st.code(str(e))
+
+        st.markdown("##### Add complication")
+        comp_name = st.text_input("complication_name", value="Acute exacerbation")
+        comp_date = st.date_input("date_detected", value=dt.date.today(), key="comp_date")
+        comp_sev = st.selectbox("severity", ["Mild", "Moderate", "Severe", "Critical"], index=1)
+        comp_outcome = st.text_input("outcome", value="Ongoing")
+        comp_notes = st.text_area("complication notes", value="Added from Streamlit")
+        if st.button("Insert complication", use_container_width=True):
+            try:
+                pg_execute(
+                    """
+                    INSERT INTO complications (progression_id, complication_name, date_detected, severity, outcome, notes)
+                    VALUES (%s, %s, %s, %s, %s, %s);
+                    """,
+                    (
+                        int(progression_id),
+                        comp_name.strip(),
+                        comp_date,
+                        comp_sev,
+                        comp_outcome.strip(),
+                        comp_notes.strip(),
+                    ),
+                )
+                st.success("Complication inserted.")
+            except Exception as e:
+                st.error("Insert failed.")
+                st.code(str(e))
+
+    with c2:
+        st.markdown("##### Recent transitions")
+        try:
+            transitions = pg_query(
+                """
+                SELECT
+                    ps.transition_id,
+                    ps.progression_id,
+                    st.stage_code,
+                    st.stage_name,
+                    ps.start_date,
+                    ps.end_date,
+                    ps.milestone_flag
+                FROM progression_states ps
+                JOIN stages st ON st.stage_id = ps.stage_id
+                WHERE ps.progression_id = %s
+                ORDER BY ps.start_date DESC, ps.transition_id DESC
+                LIMIT 25;
+                """,
+                (int(progression_id),),
+            )
+            st.dataframe(transitions, use_container_width=True)
+        except Exception as e:
+            st.code(str(e))
+
+        st.markdown("##### Recent complications")
+        try:
+            comps = pg_query(
+                """
+                SELECT
+                    complication_id,
+                    progression_id,
+                    complication_name,
+                    date_detected,
+                    severity,
+                    outcome
+                FROM complications
+                WHERE progression_id = %s
+                ORDER BY date_detected DESC, complication_id DESC
+                LIMIT 25;
+                """,
+                (int(progression_id),),
+            )
+            st.dataframe(comps, use_container_width=True)
+        except Exception as e:
+            st.code(str(e))
 
     st.divider()
     st.markdown("### MongoDB Atlas – Case Notes / Events (Semi-structured)")

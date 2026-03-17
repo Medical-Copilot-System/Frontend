@@ -4,3 +4,4 @@ matplotlib
 supabase
 python-dotenv
 pymongo
+psycopg2-binary

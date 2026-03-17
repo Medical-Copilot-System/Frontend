@@ -19,6 +19,38 @@ BEFORE UPDATE ON disease_progression
 FOR EACH ROW
 EXECUTE FUNCTION trg_disease_progression_set_updated_at();
 
+-- Validate longitudinal state transitions (no overlaps per progression)
+CREATE OR REPLACE FUNCTION trg_progression_states_validate_no_overlap()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_conflicts INTEGER;
+    v_new_start DATE;
+    v_new_end   DATE;
+BEGIN
+    v_new_start := NEW.start_date;
+    v_new_end   := COALESCE(NEW.end_date, DATE '9999-12-31');
+
+    SELECT COUNT(*)
+    INTO v_conflicts
+    FROM progression_states ps
+    WHERE ps.progression_id = NEW.progression_id
+      AND ps.transition_id <> COALESCE(NEW.transition_id, -1)
+      AND v_new_start <= COALESCE(ps.end_date, DATE '9999-12-31')
+      AND v_new_end   >= ps.start_date;
+
+    IF v_conflicts > 0 THEN
+        RAISE EXCEPTION 'Overlapping progression_states detected for progression_id=%', NEW.progression_id;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER validate_progression_states_no_overlap
+BEFORE INSERT OR UPDATE ON progression_states
+FOR EACH ROW
+EXECUTE FUNCTION trg_progression_states_validate_no_overlap();
+
 -- After each transition insert/update, update or create progression_metrics
 CREATE OR REPLACE FUNCTION trg_progression_states_update_metrics()
 RETURNS TRIGGER AS $$
@@ -65,6 +97,32 @@ AFTER INSERT OR UPDATE ON progression_states
 FOR EACH ROW
 EXECUTE FUNCTION trg_progression_states_update_metrics();
 
+-- Keep disease_progression.current_stage_id in sync with latest transition
+CREATE OR REPLACE FUNCTION trg_progression_states_sync_current_stage()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_latest_stage_id INTEGER;
+BEGIN
+    SELECT ps.stage_id
+    INTO v_latest_stage_id
+    FROM progression_states ps
+    WHERE ps.progression_id = NEW.progression_id
+    ORDER BY ps.start_date DESC, ps.transition_id DESC
+    LIMIT 1;
+
+    UPDATE disease_progression
+    SET current_stage_id = v_latest_stage_id
+    WHERE progression_id = NEW.progression_id;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER after_progression_state_change_sync_current
+AFTER INSERT OR UPDATE ON progression_states
+FOR EACH ROW
+EXECUTE FUNCTION trg_progression_states_sync_current_stage();
+
 -- =========================
 -- Stored procedures / functions
 -- =========================
@@ -92,8 +150,8 @@ BEGIN
         SELECT s2.stage_name
         FROM stages s2
         WHERE s2.staging_system = es.staging_system
-          AND s2.stage_code > es.stage_code
-        ORDER BY s2.stage_code
+          AND s2.stage_order > es.stage_order
+        ORDER BY s2.stage_order
         LIMIT 1
     ) ns ON TRUE
     WHERE dp.progression_id = p_progression_id;
