@@ -5,10 +5,27 @@ from streamlit_option_menu import option_menu
 def sidebar(menu_items):
     with st.sidebar:
         st.markdown("## 🏥 MediCare")
+        base_icons = [
+            "activity",
+            "flask",
+            "capsule",
+            "building",
+            "credit-card",
+            "people",
+            "shield",
+            "truck",
+            "bar-chart",
+        ]
+        # Ensure icon list matches menu length to avoid option_menu issues.
+        if len(base_icons) < len(menu_items):
+            icons = base_icons + ["circle"] * (len(menu_items) - len(base_icons))
+        else:
+            icons = base_icons[: len(menu_items)]
+
         selected = option_menu(
             "",
             menu_items,
-            icons=["activity", "flask", "capsule", "building", "credit-card", "people", "shield", "truck", "bar-chart"],
+            icons=icons,
             default_index=0
         )
 
