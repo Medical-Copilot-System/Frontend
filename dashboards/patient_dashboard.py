@@ -1,7 +1,16 @@
 # dashboards/patient_dashboard.py
 import streamlit as st
+import sys
+from pathlib import Path
+
+# Allow direct execution (python dashboards/patient_dashboard.py).
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 from components.sidebar import sidebar
 from components.charts import patient_line_chart, appointment_donut_chart
+from views.module_e2 import module_e2_detail
 
 # All categories and their modules
 CATEGORIES = {
@@ -148,15 +157,19 @@ def patient_dashboard():
         "I - Integrated Capstone Projects"
     ])
 
-    # Handle sidebar selection
-    if selected != "Dashboard" and selected in CATEGORIES:
-        st.session_state.selected_category = selected
-        st.session_state.view = "category"
-        st.session_state.selected_module = None
-    elif selected == "Dashboard":
+    # Handle sidebar selection without overriding module view on rerun.
+    if selected == "Dashboard":
         st.session_state.view = "main"
         st.session_state.selected_category = None
         st.session_state.selected_module = None
+    elif selected in CATEGORIES:
+        category_changed = st.session_state.selected_category != selected
+        if category_changed:
+            st.session_state.selected_category = selected
+            st.session_state.view = "category"
+            st.session_state.selected_module = None
+        elif st.session_state.view == "main":
+            st.session_state.view = "category"
 
     # ROUTER
     if st.session_state.view == "category":
@@ -360,14 +373,24 @@ def show_category_view():
 def show_module_detail():
     code, name, desc, tables, records = st.session_state.selected_module
     cat_key = st.session_state.selected_category
-    
+
+    # Module 26: E2 — Emergency Room Patient Alert System
+    if code == "E2":
+        module_e2_detail()
+        return
+
     # Breadcrumb
     st.markdown(f"Category {cat_key.split('-')[0].strip()} > {name}")
     st.markdown(f"# {name}")
     st.markdown(f"*{desc}*")
     
     # Tabs
-    tab = st.radio("", ["🏠 Home", "🔗 ER Diagram", "📋 Tables", "🔍 SQL Query", "⚡ Triggers", "📊 Output"], horizontal=True)
+    tab = st.radio(
+        "Patient Module Tabs",
+        ["🏠 Home", "🔗 ER Diagram", "📋 Tables", "🔍 SQL Query", "⚡ Triggers", "📊 Output"],
+        horizontal=True,
+        label_visibility="collapsed",
+    )
     st.divider()
     
     if tab == "🏠 Home":
