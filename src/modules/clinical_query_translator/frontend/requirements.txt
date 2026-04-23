@@ -1,0 +1,6 @@
+streamlit
+pymongo[srv]
+plotly
+pandas
+python-dotenv
+dnspython
