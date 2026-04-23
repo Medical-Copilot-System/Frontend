@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pymongo
+dnspython
+streamlit
+requests
+pydantic
+python-dotenv
+pandas
+certifi
