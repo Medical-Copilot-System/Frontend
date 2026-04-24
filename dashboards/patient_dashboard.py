@@ -148,15 +148,33 @@ def patient_dashboard():
         "I - Integrated Capstone Projects"
     ])
 
+    # Only update when sidebar selection changes
+    if "last_sidebar" not in st.session_state:
+        st.session_state.last_sidebar = selected
+
+    if selected != st.session_state.last_sidebar:
+
+        if selected == "Dashboard":
+            st.session_state.view = "main"
+            st.session_state.selected_category = None
+            st.session_state.selected_module = None
+
+        elif selected in CATEGORIES:
+            st.session_state.selected_category = selected
+            st.session_state.view = "category"
+            st.session_state.selected_module = None
+
+        st.session_state.last_sidebar = selected
+
     # Handle sidebar selection
-    if selected != "Dashboard" and selected in CATEGORIES:
-        st.session_state.selected_category = selected
-        st.session_state.view = "category"
-        st.session_state.selected_module = None
-    elif selected == "Dashboard":
-        st.session_state.view = "main"
-        st.session_state.selected_category = None
-        st.session_state.selected_module = None
+    # if selected != "Dashboard" and selected in CATEGORIES:
+    #     st.session_state.selected_category = selected
+    #     st.session_state.view = "category"
+    #     st.session_state.selected_module = None
+    # elif selected == "Dashboard":
+    #     st.session_state.view = "main"
+    #     st.session_state.selected_category = None
+    #     st.session_state.selected_module = None
 
     # ROUTER
     if st.session_state.view == "category":
@@ -194,13 +212,13 @@ def show_main_dashboard():
     # Quick action buttons
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        st.button("📅 Book Appointment", use_container_width=True)
+        st.button("📅 Book Appointment", width='stretch')
     with c2:
-        st.button("📄 View Reports", use_container_width=True)
+        st.button("📄 View Reports", width='stretch')
     with c3:
-        st.button("💊 My Prescriptions", use_container_width=True)
+        st.button("💊 My Prescriptions", width='stretch')
     with c4:
-        st.button("🧪 Lab Results", use_container_width=True)
+        st.button("🧪 Lab Results", width='stretch')
 
     st.divider()
 
@@ -218,7 +236,7 @@ def show_main_dashboard():
                 st.caption("View your medical history, diagnoses, and treatment plans")
                 st.markdown("**12 Records**")
             with cat_col2:
-                if st.button("→", key="clinical", use_container_width=True):
+                if st.button("→", key="clinical", width='stretch'):
                     st.session_state.selected_category = "A - Patient Clinical Data"
                     st.session_state.view = "category"
                     st.rerun()
@@ -233,7 +251,7 @@ def show_main_dashboard():
                 st.caption("Access your lab test results and reports")
                 st.markdown("**5 Pending**")
             with cat_col2:
-                if st.button("→", key="laboratory", use_container_width=True):
+                if st.button("→", key="laboratory", width='stretch'):
                     st.session_state.selected_category = "B - Symptom-Disease Diagnosis"
                     st.session_state.view = "category"
                     st.rerun()
@@ -248,7 +266,7 @@ def show_main_dashboard():
                 st.caption("View prescriptions and medication history")
                 st.markdown("**3 Active**")
             with cat_col2:
-                if st.button("→", key="pharmacy", use_container_width=True):
+                if st.button("→", key="pharmacy", width='stretch'):
                     st.session_state.selected_category = "D - Drug & Prescription Safety"
                     st.session_state.view = "category"
                     st.rerun()
@@ -263,7 +281,7 @@ def show_main_dashboard():
                 st.caption("View invoices, payments, and insurance claims")
                 st.markdown("**2 Pending**")
             with cat_col2:
-                if st.button("→", key="billing", use_container_width=True):
+                if st.button("→", key="billing", width='stretch'):
                     st.session_state.selected_category = "G - Secure EHR & Access Control"
                     st.session_state.view = "category"
                     st.rerun()
@@ -287,7 +305,7 @@ def show_main_dashboard():
             st.caption("📅 Jan 15, 2026  🕐 2:00 PM")
         
         st.markdown("---")
-        st.button("📅 Book New Appointment", use_container_width=True)
+        st.button("📅 Book New Appointment", width='stretch')
         
         st.divider()
         
@@ -318,7 +336,7 @@ def show_category_view():
         st.markdown(f"# {category['icon']} {category['title']}")
         st.markdown(f"*{category['description']}*")
     with col2:
-        st.button("📄 Export Data", use_container_width=True)
+        st.button("📄 Export Data", width='stretch')
     
     st.divider()
     
@@ -346,7 +364,7 @@ def show_category_view():
                 mcol1.metric("Tables", tables)
                 mcol2.metric("Records", f"{records:,}")
                 
-                if st.button("→", key=f"mod_{code}", use_container_width=True):
+                if st.button("→", key=f"mod_{code}", width='stretch'):
                     st.session_state.selected_module = module
                     st.session_state.view = "module"
                     st.rerun()
@@ -367,24 +385,27 @@ def show_module_detail():
     st.markdown(f"*{desc}*")
     
     # Tabs
-    tab = st.radio("", ["🏠 Home", "🔗 ER Diagram", "📋 Tables", "🔍 SQL Query", "⚡ Triggers", "📊 Output"], horizontal=True)
+    tab = st.radio("Select Tab", ["🏠 Home", "🔗 ER Diagram", "📋 Tables", "🔍 SQL Query", "⚡ Triggers", "📊 Output"], horizontal=True, label_visibility="collapsed")
     st.divider()
     
     if tab == "🏠 Home":
         st.info(f"**{name}** - {desc}")
         
-        col1, col2 = st.columns(2)
-        with col1:
-            st.markdown("### Input Entities")
-            st.success("1️⃣ Patient Form")
-            st.success("2️⃣ Insurance Details")
-            st.success("3️⃣ Emergency Contact")
+        # col1, col2 = st.columns(2)
+        # with col1:
+        #     st.markdown("### Input Entities")
+        #     st.success("1️⃣ Patient Form")
+        #     st.success("2️⃣ Insurance Details")
+        #     st.success("3️⃣ Emergency Contact")
         
-        with col2:
-            st.markdown("### Output Entities")
-            st.success("1️⃣ Patient Record")
-            st.success("2️⃣ Admission Summary")
-            st.success("3️⃣ Patient ID")
+        # with col2:
+        #     st.markdown("### Output Entities")
+        #     st.success("1️⃣ Patient Record")
+        #     st.success("2️⃣ Admission Summary")
+        #     st.success("3️⃣ Patient ID")
+
+        from src.modules.gastrointestinal_disorder_diagnosis_support.component import gi_dashboard
+        gi_dashboard()
     
     elif tab == "🔗 ER Diagram":
         st.markdown("### Entity Relationship Diagram")
@@ -399,36 +420,43 @@ def show_module_detail():
         })
     
     elif tab == "🔍 SQL Query":
-        st.markdown("### Sample SQL Queries")
-        st.code(f"""
--- Query for {name}
-SELECT p.patient_id, p.name, p.age, i.insurance_type
-FROM patients p
-LEFT JOIN insurance i ON p.id = i.patient_id
-WHERE p.status = 'active'
-ORDER BY p.admission_date DESC
-LIMIT 100;
-""", language="sql")
+        from src.modules.gastrointestinal_disorder_diagnosis_support.component.sql import sql_query_component
+        sql_query_component()
+
+#         st.markdown("### Sample SQL Queries")
+#         st.code(f"""
+# -- Query for {name}
+# SELECT p.patient_id, p.name, p.age, i.insurance_type
+# FROM patients p
+# LEFT JOIN insurance i ON p.id = i.patient_id
+# WHERE p.status = 'active'
+# ORDER BY p.admission_date DESC
+# LIMIT 100;
+# """, language="sql")
         
-        if st.button("▶️ Execute Query"):
-            st.success("Query executed successfully! 1,234 rows returned.")
-    
+#         if st.button("▶️ Execute Query"):
+#             st.success("Query executed successfully! 1,234 rows returned.")
+        
+
     elif tab == "⚡ Triggers":
-        st.markdown("### Database Triggers")
-        st.code(f"""
--- Trigger for {name}
-CREATE TRIGGER after_patient_insert
-AFTER INSERT ON patients
-FOR EACH ROW
-BEGIN
-  INSERT INTO audit_logs (entity_type, entity_id, action, timestamp)
-  VALUES ('patient', NEW.patient_id, 'INSERT', NOW());
+#         st.markdown("### Database Triggers")
+#         st.code(f"""
+# -- Trigger for {name}
+# CREATE TRIGGER after_patient_insert
+# AFTER INSERT ON patients
+# FOR EACH ROW
+# BEGIN
+#   INSERT INTO audit_logs (entity_type, entity_id, action, timestamp)
+#   VALUES ('patient', NEW.patient_id, 'INSERT', NOW());
   
-  -- Send notification
-  INSERT INTO notifications (user_id, message)
-  VALUES (NEW.assigned_doctor, CONCAT('New patient registered: ', NEW.name));
-END;
-""", language="sql")
+#   -- Send notification
+#   INSERT INTO notifications (user_id, message)
+#   VALUES (NEW.assigned_doctor, CONCAT('New patient registered: ', NEW.name));
+# END;
+# """, language="sql")
+
+        from src.modules.gastrointestinal_disorder_diagnosis_support.component.trigger import trigger_sql_query
+        trigger_sql_query()
     
     elif tab == "📊 Output":
         st.markdown("### Module Output")
