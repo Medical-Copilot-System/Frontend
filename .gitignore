@@ -1,0 +1,31 @@
+# Ignore PDFs and Images shared for context
+*.pdf
+*.jpg
+*.png
+*.jpeg
+
+**/*guide.md
+
+# Ignore Python environment and cache
+**/venv/
+**/.venv/
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+
+**/.streamlit/secrets.toml
+**/secrets.toml
+
+# Ignore temporary strategy files
+PROJECT_STRATEGY_PROMPT.md
+
+**/*.pptx
+**/generate_ppt.py
+**/.streamlit
+
+**/*.mmd
+**/package.json
+**/package-lock.json
+
+test_delegation_mn.py

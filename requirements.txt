@@ -1,3 +1,7 @@
 streamlit
 streamlit-option-menu
+extra-streamlit-components
 matplotlib
+pymongo
+certifi
+pandas
