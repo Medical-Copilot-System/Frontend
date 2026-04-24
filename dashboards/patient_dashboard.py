@@ -133,6 +133,19 @@ def patient_dashboard():
     st.session_state.setdefault("view", "main")
     st.session_state.setdefault("selected_category", None)
     st.session_state.setdefault("selected_module", None)
+    st.session_state.setdefault("patient_sidebar_selected", "Dashboard")
+
+    # Render C13 module directly without the app-wide sidebar, so its own
+    # frontend layout displays correctly.
+    selected_module = st.session_state.get("selected_module")
+    if (
+        st.session_state.get("view") == "module"
+        and isinstance(selected_module, (tuple, list))
+        and len(selected_module) > 0
+        and selected_module[0] == "C1"
+    ):
+        show_module_detail()
+        return
 
     # Sidebar
     selected = sidebar([
@@ -148,15 +161,18 @@ def patient_dashboard():
         "I - Integrated Capstone Projects"
     ])
 
-    # Handle sidebar selection
-    if selected != "Dashboard" and selected in CATEGORIES:
-        st.session_state.selected_category = selected
-        st.session_state.view = "category"
-        st.session_state.selected_module = None
-    elif selected == "Dashboard":
-        st.session_state.view = "main"
-        st.session_state.selected_category = None
-        st.session_state.selected_module = None
+    # Handle sidebar selection only when it changes.
+    # This avoids resetting module navigation after button-triggered reruns.
+    if selected != st.session_state.patient_sidebar_selected:
+        st.session_state.patient_sidebar_selected = selected
+        if selected != "Dashboard" and selected in CATEGORIES:
+            st.session_state.selected_category = selected
+            st.session_state.view = "category"
+            st.session_state.selected_module = None
+        elif selected == "Dashboard":
+            st.session_state.view = "main"
+            st.session_state.selected_category = None
+            st.session_state.selected_module = None
 
     # ROUTER
     if st.session_state.view == "category":
@@ -194,13 +210,13 @@ def show_main_dashboard():
     # Quick action buttons
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        st.button("📅 Book Appointment", use_container_width=True)
+        st.button("📅 Book Appointment", width="stretch")
     with c2:
-        st.button("📄 View Reports", use_container_width=True)
+        st.button("📄 View Reports", width="stretch")
     with c3:
-        st.button("💊 My Prescriptions", use_container_width=True)
+        st.button("💊 My Prescriptions", width="stretch")
     with c4:
-        st.button("🧪 Lab Results", use_container_width=True)
+        st.button("🧪 Lab Results", width="stretch")
 
     st.divider()
 
@@ -218,7 +234,7 @@ def show_main_dashboard():
                 st.caption("View your medical history, diagnoses, and treatment plans")
                 st.markdown("**12 Records**")
             with cat_col2:
-                if st.button("→", key="clinical", use_container_width=True):
+                if st.button("→", key="clinical", width="stretch"):
                     st.session_state.selected_category = "A - Patient Clinical Data"
                     st.session_state.view = "category"
                     st.rerun()
@@ -233,7 +249,7 @@ def show_main_dashboard():
                 st.caption("Access your lab test results and reports")
                 st.markdown("**5 Pending**")
             with cat_col2:
-                if st.button("→", key="laboratory", use_container_width=True):
+                if st.button("→", key="laboratory", width="stretch"):
                     st.session_state.selected_category = "B - Symptom-Disease Diagnosis"
                     st.session_state.view = "category"
                     st.rerun()
@@ -248,7 +264,7 @@ def show_main_dashboard():
                 st.caption("View prescriptions and medication history")
                 st.markdown("**3 Active**")
             with cat_col2:
-                if st.button("→", key="pharmacy", use_container_width=True):
+                if st.button("→", key="pharmacy", width="stretch"):
                     st.session_state.selected_category = "D - Drug & Prescription Safety"
                     st.session_state.view = "category"
                     st.rerun()
@@ -263,7 +279,7 @@ def show_main_dashboard():
                 st.caption("View invoices, payments, and insurance claims")
                 st.markdown("**2 Pending**")
             with cat_col2:
-                if st.button("→", key="billing", use_container_width=True):
+                if st.button("→", key="billing", width="stretch"):
                     st.session_state.selected_category = "G - Secure EHR & Access Control"
                     st.session_state.view = "category"
                     st.rerun()
@@ -287,7 +303,7 @@ def show_main_dashboard():
             st.caption("📅 Jan 15, 2026  🕐 2:00 PM")
         
         st.markdown("---")
-        st.button("📅 Book New Appointment", use_container_width=True)
+        st.button("📅 Book New Appointment", width="stretch")
         
         st.divider()
         
@@ -318,7 +334,7 @@ def show_category_view():
         st.markdown(f"# {category['icon']} {category['title']}")
         st.markdown(f"*{category['description']}*")
     with col2:
-        st.button("📄 Export Data", use_container_width=True)
+        st.button("📄 Export Data", width="stretch")
     
     st.divider()
     
@@ -346,7 +362,7 @@ def show_category_view():
                 mcol1.metric("Tables", tables)
                 mcol2.metric("Records", f"{records:,}")
                 
-                if st.button("→", key=f"mod_{code}", use_container_width=True):
+                if st.button("→", key=f"mod_{code}", width="stretch"):
                     st.session_state.selected_module = module
                     st.session_state.view = "module"
                     st.rerun()
@@ -360,6 +376,21 @@ def show_category_view():
 def show_module_detail():
     code, name, desc, tables, records = st.session_state.selected_module
     cat_key = st.session_state.selected_category
+
+    if code == "C1":
+        try:
+            from src.modules.C13.patient_search import patient_search_page
+            app_role = st.session_state.get("role")
+            c13_role = "Administrator" if app_role == "Admin" else "Clinician"
+            st.session_state.ms_user_role = c13_role
+            patient_search_page(role=c13_role)
+        except Exception as exc:
+            st.error(f"Unable to load C13 frontend: {exc}")
+        st.divider()
+        if st.button("⬅ Back to Modules", key="back_from_c13"):
+            st.session_state.view = "category"
+            st.rerun()
+        return
     
     # Breadcrumb
     st.markdown(f"Category {cat_key.split('-')[0].strip()} > {name}")
